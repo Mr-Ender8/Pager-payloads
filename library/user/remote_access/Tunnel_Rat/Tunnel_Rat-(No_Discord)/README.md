@@ -22,7 +22,7 @@ This payload joins a target WiFi network and creates a reverse SSH tunnel back t
 
 ### Step 1: Get a VPS
 
-Use any VPS provider (DigitalOcean, Vultr, Linode, Contabo, Hetzner, Oracle Cloud Free Tier, etc.).
+Use any VPS provider (DigitalOcean, Vultr, Linode, Contabo, Hetzner, [Oracle Cloud Free Tier](https://www.oracle.com/cloud/free/) [Recommended] , etc.).
 
 After creating it you will receive:
 
