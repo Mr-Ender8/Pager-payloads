@@ -1,47 +1,99 @@
-# Tunnel Rat (No Discord Version)
+# Tunnel Rat (By: ThE_H@kEr8)
 
-Clean and fully documented version of the original Tunnel Rat payload for the Hak5 WiFi Pineapple Pager.
+Clean version of Tunnel Rat for the Hak5 WiFi Pineapple Pager.
 
 Discord has been completely removed.
 
----
-
-## What This Payload Does
-
-1. Asks you for a target WiFi network
-2. Finds the network and captures a handshake if needed
-3. Connects the Pager to that network
-4. Creates a **reverse SSH tunnel** back to your VPS
-5. Lets you remotely access the Pager from anywhere in the world
+This payload joins a target WiFi network and creates a reverse SSH tunnel back to your VPS so you can remotely control the Pager from anywhere.
 
 ---
 
-## Requirements
+## What You Need
 
 - Hak5 WiFi Pineapple Pager
 - A VPS with a public IP address and root access
-- `sshpass` installed on the Pager
+- Basic knowledge of using the terminal
 
 ---
 
-## How to Create This Repository on GitHub
+## 1. Set Up Your VPS
 
-1. Go to [https://github.com/new](https://github.com/new)
-2. Repository name example: `tunnel-rat-pager`
-3. Set it to **Private** (recommended)
-4. Click **Create repository**
-5. Click **creating a new file**
-6. Create two files:
-   - `payload.sh` (paste the payload code)
-   - `README.md` (paste this README)
+### Step 1: Get a VPS
 
----
+Use any VPS provider (DigitalOcean, Vultr, Linode, Contabo, Hetzner, Oracle Cloud Free Tier, etc.).
 
-## Setup Instructions
+After creating it you will receive:
 
-### 1. Prepare Your VPS
+- A public IP address
+- A root password
 
-SSH into your VPS and run:
+### Step 2: Login to your VPS
+
+```bash
+ssh root@YOUR.VPS.IP
+```
+
+### Step 3: Configure SSH (Very Important)
 
 ```bash
 nano /etc/ssh/sshd_config
+```
+
+Make sure these two lines exist (remove the `#` if needed):
+
+```text
+AllowTcpForwarding yes
+PasswordAuthentication yes
+```
+
+Save (`Ctrl + O`, Enter) and exit (`Ctrl + X`), then run:
+
+```bash
+systemctl restart ssh
+```
+
+---
+
+## 2. Prepare the Pager
+
+```bash
+opkg update
+opkg install -d mmc sshpass
+```
+
+---
+
+## 3. Configure the Payload
+
+```bash
+nano /root/payloads/user/remote_access/Tunnel_Rat/payload.sh
+```
+
+Paste the code from `payload.sh` and change these lines:
+
+```bash
+MAPSSID="PagerMgmt"
+MAPPASS="YourPassword123"
+VPSIP="123.45.67.89"
+SSHPW="YourVPSRootPassword"
+```
+
+---
+
+## 4. Run & Connect
+
+1. Launch Tunnel Rat on the Pager.
+2. Enter target WiFi name and password.
+3. Wait for the tunnel to establish.
+
+### From your computer:
+
+```bash
+ssh root@YOUR.VPS.IP
+```
+
+### Then inside the VPS:
+
+```bash
+ssh -p 2222 root@127.0.0.1
+```
