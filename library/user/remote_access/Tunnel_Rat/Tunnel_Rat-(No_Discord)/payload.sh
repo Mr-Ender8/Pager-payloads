@@ -5,7 +5,7 @@
 # Description: Tunnel Rat allows remote access to the Hak5 WiFi Pineapple Pager through a VPS using a reverse SSH tunnel. This turns the Pager into a remote implant on the target network.
 # Version: 1.1 (Discord Completely Removed)
 # Dependencies: sshpass | VPS with root access
-# Built on WiFi Pineapple Pager firmware v1.0.6+
+# Built# Built on WiFi Pineapple Pager firmware v1.0.6+
 
 # ====================== CONFIGURE THESE ======================
 MAPSSID="PagerMgmt"                          # Temporary management AP name
