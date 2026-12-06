@@ -2173,7 +2173,74 @@
     <div class="login-box">
       <img src="nautilus_logo.png" alt="Nautilus" onerror="this.style.display='none'">
       <h2>Nautilus</h2>
-      <p>Enter root password to continue</p>
+      async function doLogin() {
+  const pw = $('loginPassword').value;
+
+  if (!pw) {
+    $('loginError').classList.add('show');
+    $('loginError').textContent = 'Enter password';
+    return;
+  }
+
+  $('loginError').classList.remove('show');
+
+  try {
+    const cr = await fetch('/cgi-bin/api.sh?action=challenge');
+    const cd = await cr.json();
+
+    if (!cd.challenge) throw new Error('No challenge');
+
+    const nonce = cd.challenge;
+    const keyHex = sha256(nonce);
+    const keyBytes = new Uint8Array(
+      keyHex.match(/.{2}/g).map(b => parseInt(b, 16))
+    );
+    const pwBytes = new TextEncoder().encode(pw);
+    const encrypted = new Uint8Array(pwBytes.length);
+
+    for (let i = 0; i < pwBytes.length; i++) {
+      encrypted[i] = pwBytes[i] ^ keyBytes[i % keyBytes.length];
+    }
+
+    const b64 = btoa(String.fromCharCode(...encrypted));
+    const ar = await fetch(
+      '/cgi-bin/api.sh?action=auth&nonce=' +
+      encodeURIComponent(nonce) +
+      '&data=' +
+      encodeURIComponent(b64)
+    );
+    const ad = await ar.json();
+
+    if (ad.success) {
+      $('loginOverlay').classList.add('hidden');
+
+      if (ad.pineapple_token) {
+        try {
+          const decoded = JSON.parse(atob(ad.pineapple_token.split('.')[0]));
+          const serverid = decoded.ServerId;
+
+          document.cookie =
+            `AUTH_${serverid}=${ad.pineapple_token};path=/;samesite=strict;max-age=${60 * 60 * 12}`;
+          console.log("Set Pineapple Auth Cookie for ServerID: " + serverid);
+        } catch (err) {
+          console.error("Failed to set Pineapple cookie:", err);
+        }
+      }
+
+      load();
+      setTimeout(() => {
+        connectShell();
+        connectPager();
+      }, 500);
+    } else {
+      $('loginError').textContent = ad.error || 'Invalid password';
+      $('loginError').classList.add('show');
+    }
+  } catch (e) {
+    $('loginError').textContent = 'Auth error: ' + e.message;
+    $('loginError').classList.add('show');
+  }
+}
       <div class="login-error" id="loginError">Invalid password</div>
       <input type="password" id="loginPassword" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
       <button class="btn" onclick="doLogin()">Login</button>
