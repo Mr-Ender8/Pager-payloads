@@ -71,6 +71,7 @@ verify_auth() {
     local i=0
     local len=${#encrypted_hex}
     local key_len=${#key_hex}
+
     while [ $i -lt $len ]; do
         local enc_byte=$(expr substr "$encrypted_hex" $((i + 1)) 2)
         local key_pos=$(( (i % key_len) + 1 ))
@@ -80,32 +81,33 @@ verify_auth() {
         i=$((i + 2))
     done
 
-    local shadow_entry=$(grep '^root:' /etc/shadow 2>/dev/null)
-    local shadow_hash=$(echo "$shadow_entry" | cut -d: -f2)
-    local salt=$(echo "$shadow_hash" | cut -d'$' -f1-3)
+    local saved_password=$(PAYLOAD_GET_CONFIG nautilus "nautilus_password" 2>/dev/null)
 
-    local test_hash=$(openssl passwd -1 -salt "$(echo "$salt" | cut -d'$' -f3)" "$password" 2>/dev/null)
+    if [ -z "$saved_password" ]; then
+        echo "Content-Type: application/json"
+        echo ""
+        echo '{"error":"No Nautilus password configured"}'
+        exit 1
+    fi
 
-    if [ "$test_hash" = "$shadow_hash" ]; then
+    if [ "$password" = "$saved_password" ]; then
         local session=$(head -c 32 /dev/urandom 2>/dev/null | md5sum | cut -d' ' -f1)
         local session_time=$(date +%s)
         echo "${session}:${session_time}" > "$AUTH_SESSION_FILE"
-        
-        # Proxy authentication to Pineapple API (port 1471) to get token for Pager
-        # Escaping password for JSON
+
+        # Optional Pineapple API login
         local json_pw=$(echo "$password" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\//\\\//g')
         local pine_resp=$(curl -s -X POST http://127.0.0.1:1471/api/login -d "{\"username\":\"root\",\"password\":\"$json_pw\"}")
         local pine_token=$(echo "$pine_resp" | sed 's/.*"token":"\([^"]*\)".*/\1/')
-        
+
         echo "Content-Type: application/json"
         echo "Set-Cookie: nautilus_session=$session; Path=/; HttpOnly; SameSite=Strict"
         echo ""
-        
-        # If we got a valid token (simple check if it looks like a token)
+
         if [ "${#pine_token}" -gt 20 ]; then
-             echo "{\"success\":true,\"pineapple_token\":\"$pine_token\"}"
+            echo "{\"success\":true,\"pineapple_token\":\"$pine_token\"}"
         else
-             echo '{"success":true}'
+            echo '{"success":true}'
         fi
     else
         echo "Content-Type: application/json"
