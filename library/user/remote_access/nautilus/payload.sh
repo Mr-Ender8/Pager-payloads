@@ -19,6 +19,7 @@ WEB_DIR="$SCRIPT_DIR/www"
 PORT=8888
 PID_FILE="/tmp/nautilus.pid"
 INIT_SCRIPT="/etc/init.d/nautilus"
+CONFIG_PASSWORD_KEY="nautilus_password"
 
 # Check if user confirmed (works with old and new firmware)
 user_confirmed() {
@@ -33,6 +34,71 @@ get_pager_ip() {
     echo "172.16.52.1"
 }
 
+get_saved_password() {
+    PAYLOAD_GET_CONFIG nautilus "$CONFIG_PASSWORD_KEY" 2>/dev/null
+}
+
+save_password() {
+    local password="$1"
+    [ -n "$password" ] || return 1
+    PAYLOAD_SET_CONFIG nautilus "$CONFIG_PASSWORD_KEY" "$password" 2>/dev/null
+}
+
+prompt_password() {
+    local saved_password=""
+    local password=""
+    local use_saved=""
+
+    saved_password=$(get_saved_password)
+
+    if [ -z "$saved_password" ]; then
+        while true; do
+            password=$(TEXT_PICKER "Set Nautilus password" "")
+            password=$(printf '%s' "$password" | tr -d '\r\n')
+
+            if [ -n "$password" ]; then
+                if save_password "$password"; then
+                    LOG "green" "Password saved"
+                    NAUTILUS_PASSWORD="$password"
+                    export NAUTILUS_PASSWORD
+                    return 0
+                fi
+                LOG "red" "Failed to save password"
+                return 1
+            fi
+
+            LOG "red" "Password cannot be empty"
+        done
+    fi
+
+    use_saved=$(CONFIRMATION_DIALOG "Use the saved Nautilus password?")
+
+    if user_confirmed "$use_saved"; then
+        NAUTILUS_PASSWORD="$saved_password"
+        export NAUTILUS_PASSWORD
+        LOG "cyan" "Using saved password"
+        return 0
+    fi
+
+    while true; do
+        password=$(TEXT_PICKER "Enter new Nautilus password" "")
+        password=$(printf '%s' "$password" | tr -d '\r\n')
+
+        if [ -n "$password" ]; then
+            if save_password "$password"; then
+                NAUTILUS_PASSWORD="$password"
+                export NAUTILUS_PASSWORD
+                LOG "green" "Password updated"
+                return 0
+            fi
+            LOG "red" "Failed to save password"
+            return 1
+        fi
+
+        LOG "red" "Password cannot be empty"
+    done
+}
+
 LOG ""
 LOG "cyan" '+======================+'
 LOG "cyan" '|╔╗╔╔═╗╦-╦╔╦╗╦╦--╦-╦╔═╗|'
@@ -44,6 +110,9 @@ LOG "v1.8.5"
 LOG ""
 LOG "yellow" '|   ~ Web Payload Launcher ~    |'
 LOG ""
+
+# Ask before starting Nautilus. The saved password is used for the next run.
+prompt_password || exit 1
 
 if [ -f "$INIT_SCRIPT" ] && "$INIT_SCRIPT" running 2>/dev/null; then
     LOG "green" "Nautilus service is running"
@@ -136,8 +205,7 @@ if user_confirmed "$resp"; then
     "$INIT_SCRIPT" start
 
     sleep 1
-    
-    # Start Proxy
+
     if command -v python3 >/dev/null 2>&1; then
         python3 "$SCRIPT_DIR/proxy.py" >/dev/null 2>&1 &
         echo $! > "/tmp/nautilus_proxy.pid"
@@ -145,7 +213,7 @@ if user_confirmed "$resp"; then
     else
         LOG "red" "Python3 missing - Proxy failed"
     fi
-    
+
     PAGER_IP=$(get_pager_ip)
     LOG "green" "Service started!"
     LOG "green" "http://$PAGER_IP:$PORT"
@@ -226,10 +294,8 @@ chmod +x "$SCRIPT_DIR/build_cache.sh" 2>/dev/null
 rm -f "$PID_FILE"
 uhttpd -f -p "$PORT" -h "$WEB_DIR" -c /cgi-bin -t 300 -T 300 &
 echo $! > "$PID_FILE"
-echo $! > "$PID_FILE"
 sleep 1
 
-# Start Proxy (Foreground Mode)
 if command -v python3 >/dev/null 2>&1; then
     python3 "$SCRIPT_DIR/proxy.py" >/dev/null 2>&1 &
     echo $! > "/tmp/nautilus_proxy.pid"
